@@ -115,3 +115,15 @@ dependencies {
     }
 }
 
+
+android {
+    defaultConfig {
+        externalNativeBuild {
+            cmake {
+                arguments "-DCMAKE_ANDROID_STL_TYPE=c++_shared",
+                          "-DANDROID_STL=c++_shared"
+                cppFlags "-fno-lto"
+            }
+        }
+    }
+}
