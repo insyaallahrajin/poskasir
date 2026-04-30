@@ -1,0 +1,201 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Outlet / Toko ───────────────────────────────────────────
+model Outlet {
+  id              String    @id @default(uuid())
+  name            String
+  address         String?
+  phone           String?
+  logo_url        String?
+  tax_rate        Float     @default(0)
+  receipt_header  String?
+  receipt_footer  String?
+  npwp            String?
+  created_at      DateTime  @default(now())
+  updated_at      DateTime  @updatedAt
+
+  users     User[]
+  categories Category[]
+  products   Product[]
+  orders     Order[]
+  customers  Customer[]
+}
+
+// ─── User ────────────────────────────────────────────────────
+model User {
+  id         String   @id @default(uuid())
+  name       String
+  email      String   @unique
+  password   String
+  role       UserRole @default(cashier)
+  avatar_url String?
+  is_active  Boolean  @default(true)
+  outlet_id  String
+  outlet     Outlet   @relation(fields: [outlet_id], references: [id])
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  orders         Order[]
+  stock_movements StockMovement[]
+}
+
+enum UserRole {
+  owner
+  manager
+  cashier
+}
+
+// ─── Kategori ────────────────────────────────────────────────
+model Category {
+  id        String   @id @default(uuid())
+  name      String
+  icon      String?
+  parent_id String?
+  parent    Category? @relation("CategoryChildren", fields: [parent_id], references: [id])
+  children  Category[] @relation("CategoryChildren")
+  outlet_id String
+  outlet    Outlet   @relation(fields: [outlet_id], references: [id])
+
+  products Product[]
+}
+
+// ─── Produk ──────────────────────────────────────────────────
+model Product {
+  id               String   @id @default(uuid())
+  name             String
+  sku              String?
+  barcode          String?
+  price            Float
+  cost_price       Float    @default(0)
+  stock            Int      @default(0)
+  low_stock_alert  Int      @default(5)
+  category_id      String?
+  category         Category? @relation(fields: [category_id], references: [id])
+  outlet_id        String
+  outlet           Outlet   @relation(fields: [outlet_id], references: [id])
+  image_url        String?
+  is_active        Boolean  @default(true)
+  has_variants     Boolean  @default(false)
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  variants        ProductVariant[]
+  order_items     OrderItem[]
+  stock_movements StockMovement[]
+
+  @@index([outlet_id])
+  @@index([barcode])
+}
+
+model ProductVariant {
+  id             String  @id @default(uuid())
+  product_id     String
+  product        Product @relation(fields: [product_id], references: [id], onDelete: Cascade)
+  name           String
+  value          String
+  price_modifier Float   @default(0)
+  stock          Int     @default(0)
+
+  order_items OrderItem[]
+}
+
+// ─── Order ───────────────────────────────────────────────────
+model Order {
+  id               String      @id @default(uuid())
+  order_number     String      @unique
+  outlet_id        String
+  outlet           Outlet      @relation(fields: [outlet_id], references: [id])
+  cashier_id       String
+  cashier          User        @relation(fields: [cashier_id], references: [id])
+  customer_id      String?
+  customer         Customer?   @relation(fields: [customer_id], references: [id])
+  subtotal         Float
+  discount_amount  Float       @default(0)
+  tax_amount       Float       @default(0)
+  total            Float
+  payment_method   PaymentMethod
+  payment_received Float
+  change           Float       @default(0)
+  status           OrderStatus @default(paid)
+  notes            String?
+  created_at       DateTime    @default(now())
+
+  items OrderItem[]
+
+  @@index([outlet_id])
+  @@index([cashier_id])
+  @@index([created_at])
+}
+
+model OrderItem {
+  id              String          @id @default(uuid())
+  order_id        String
+  order           Order           @relation(fields: [order_id], references: [id], onDelete: Cascade)
+  product_id      String
+  product         Product         @relation(fields: [product_id], references: [id])
+  variant_id      String?
+  variant         ProductVariant? @relation(fields: [variant_id], references: [id])
+  qty             Int
+  unit_price      Float
+  discount_amount Float           @default(0)
+  subtotal        Float
+}
+
+enum PaymentMethod {
+  cash
+  qris
+  transfer
+  debit
+  credit
+}
+
+enum OrderStatus {
+  pending
+  paid
+  cancelled
+  refunded
+}
+
+// ─── Pelanggan ───────────────────────────────────────────────
+model Customer {
+  id         String   @id @default(uuid())
+  name       String
+  phone      String?
+  email      String?
+  points     Int      @default(0)
+  outlet_id  String
+  outlet     Outlet   @relation(fields: [outlet_id], references: [id])
+  created_at DateTime @default(now())
+
+  orders Order[]
+}
+
+// ─── Stok ────────────────────────────────────────────────────
+model StockMovement {
+  id         String            @id @default(uuid())
+  product_id String
+  product    Product           @relation(fields: [product_id], references: [id])
+  type       StockMovementType
+  qty        Int
+  note       String?
+  user_id    String
+  user       User              @relation(fields: [user_id], references: [id])
+  created_at DateTime          @default(now())
+}
+
+enum StockMovementType {
+  in
+  out
+  adjustment
+  sale
+  void
+}
